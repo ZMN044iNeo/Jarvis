@@ -3,12 +3,14 @@ from __future__ import annotations
 import os, subprocess
 from pathlib import Path
 
-WORKSPACE = Path(os.getenv("JARVIS_WORKSPACE", str(Path.home() / "JarvisWorkspace"))).expanduser().resolve()
+def workspace_root() -> Path:
+    return Path(os.getenv("JARVIS_WORKSPACE", str(Path.home() / "JarvisWorkspace"))).expanduser().resolve()
 IGNORE = {".git", ".venv", "venv", "__pycache__", "node_modules", ".idea"}
 
 def _safe_path(relative: str) -> Path:
-    candidate = (WORKSPACE / relative).resolve()
-    if candidate != WORKSPACE and WORKSPACE not in candidate.parents:
+    root = workspace_root()
+    candidate = (root / relative).resolve()
+    if candidate != root and root not in candidate.parents:
         raise ValueError("Path is outside the configured Jarvis workspace.")
     return candidate
 
@@ -20,7 +22,7 @@ def list_files(path: str = ".") -> dict:
     for item in sorted(folder.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower())):
         if item.name in IGNORE: continue
         entries.append({"name": item.name, "type": "directory" if item.is_dir() else "file"})
-    return {"workspace": str(WORKSPACE), "path": path, "entries": entries[:250]}
+    return {"workspace": str(workspace_root()), "path": path, "entries": entries[:250]}
 
 def read_file(path: str, max_chars: int = 24000) -> dict:
     target = _safe_path(path)
@@ -41,7 +43,7 @@ def write_file(path: str, content: str) -> dict:
         return {"error": "Refusing to write more than 250 KB in one operation."}
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content, encoding="utf-8")
-    return {"saved": True, "path": str(target.relative_to(WORKSPACE)), "bytes": target.stat().st_size}
+    return {"saved": True, "path": str(target.relative_to(workspace_root())), "bytes": target.stat().st_size}
 
 def search_files(query: str, path: str = ".") -> dict:
     folder = _safe_path(path)
@@ -53,7 +55,7 @@ def search_files(query: str, path: str = ".") -> dict:
             lines = file.read_text(encoding="utf-8").splitlines()
             for number, line in enumerate(lines, 1):
                 if query.casefold() in line.casefold():
-                    matches.append({"path": str(file.relative_to(WORKSPACE)), "line": number, "text": line[:300]})
+                    matches.append({"path": str(file.relative_to(workspace_root())), "line": number, "text": line[:300]})
                     if len(matches) >= 100: return {"matches": matches, "truncated": True}
         except (OSError, UnicodeDecodeError):
             continue
