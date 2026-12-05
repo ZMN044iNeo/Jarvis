@@ -1,57 +1,54 @@
-# Jarvis Desktop (local AI, no API key)
+# Jarvis Desktop — local-first assistant
 
-This is an additive desktop migration layer for the existing `ZMN044iNeo/Jarvis` repository.
-It does not replace `functions.py` or the `printing/` tools. It does not use Streamlit or the
-OpenAI API. The existing `app.py` remains untouched until you choose to remove it.
+This native Windows desktop app uses Ollama on the Surface. It does not require Base44 or a paid AI API key. The existing Streamlit app, printer modules, and original voice engine are retained for compatibility.
 
-## Surface-first setup
+## Quick start (Windows Surface)
 
-1. Install **Ollama for Windows** from https://ollama.com/download/windows
-2. Open PowerShell and run:
-   ```powershell
-   ollama pull llama3.2
+1. Install Ollama: https://ollama.com/download/windows
+2. In PowerShell: `ollama pull llama3.2`
+3. In the repository root, copy `.env.example` to `.env` if you want to customize settings.
+4. Double-click `launch_jarvis.bat`.
+
+The launcher creates a virtual environment, installs `requirements-desktop.txt`, and starts `desktop_app.py`. First use of local Whisper downloads its speech model.
+
+## General assistant and coding workspace
+
+Jarvis can converse generally using the local Ollama model. Coding workspace tools are limited to the folder configured by `JARVIS_WORKSPACE` (default: `~/JarvisWorkspace`). Create that folder and put projects there. Jarvis can list, read, search, and—when you explicitly ask—write UTF-8 text files. Paths are sandboxed to that workspace. Project checks are allowlisted (unittest, pytest, git status, git diff --stat); arbitrary shell execution is not exposed.
+
+For best coding results, use a code-capable local model that fits your Surface's RAM. `llama3.2` is the starter conversational model, not necessarily the best coding model. Update `OLLAMA_MODEL` in your local `.env` to a model you have pulled.
+
+## Voice
+
+The current UI provides push-to-talk capture (up to six seconds) using local faster-whisper transcription and local system TTS. This is not continuous, full-duplex voice yet.
+
+## Telegram phone connection
+
+1. In Telegram, message **@BotFather**, create a bot, and copy its token.
+2. Find your own numeric Telegram user ID using a trusted ID lookup bot.
+3. Put these values in your local `.env` file:
+   ```dotenv
+   TELEGRAM_BOT_TOKEN=your_bot_token
+   TELEGRAM_ALLOWED_USER_IDS=123456789
    ```
-   For a stronger model, use a model that fits your Surface's RAM and available disk space.
-3. Copy these files into the root of your Jarvis repository:
-   - `desktop_app.py`
-   - `desktop_ai.py`
-   - `local_voice.py`
-   - `requirements-desktop.txt`
-   - `launch_jarvis.bat`
-4. Run `launch_jarvis.bat`.
+   Multiple authorized IDs can be comma-separated.
+4. Restart Jarvis, open Settings, and select **START TELEGRAM BRIDGE**.
+5. Open your bot in Telegram and send `/start`.
 
-The first Python setup installs the desktop and local speech packages. The first Whisper use
-downloads the Whisper `base` model. Both the LLM and speech recognition run locally after
-their models are downloaded. No OpenAI key is requested or read.
+The bridge rejects all users not listed in `TELEGRAM_ALLOWED_USER_IDS`. Do not share your bot token or commit `.env`. The bot uses polling, so no public inbound port is needed. Messages are processed by the local Ollama assistant on the Surface. Keep the Surface awake and connected for remote access.
 
-## Voice and text
+## 3D printing
 
-- Text chat is available immediately after Ollama is running.
-- `LISTEN` records up to six seconds, transcribes locally with faster-whisper, then submits the text.
-- Spoken replies use the computer's installed system voice via pyttsx3.
-- A headset/microphone may be needed; Windows privacy settings must allow desktop microphone access.
-
-## Printer tools
-
-The desktop adapter reuses `functions.get_tool_specs()` and `functions.dispatch()`.
-Set `MOONRAKER_URL` in the environment or the app's Settings tab to your printer's Moonraker
-address, for example `http://192.168.1.50:7125`.
-
-Safety default: arbitrary OS shell-command tools are disabled by default in the desktop adapter.
-To enable them, explicitly set `ENABLE_OS_TOOLS=True` in the environment before launch. Printer
-control tools remain available; begin with read-only status queries and retain confirmation for
-state-changing actions.
+The existing `functions.py` and `printing/` tool registry remain available. Configure `MOONRAKER_URL` locally. Physical printer actions should require explicit confirmation. Arbitrary OS command tools remain disabled by default.
 
 ## Cyberdeck secondary host
 
-For the cyberdeck, install Ollama if its operating system and hardware support it, then configure
-`OLLAMA_HOST` on the Surface to the cyberdeck's LAN address, e.g.
-`http://192.168.1.80:11434`. Only expose Ollama on a trusted private network; do not port-forward
-11434 to the public internet. The current desktop app defaults to the Surface's localhost endpoint.
+The desktop app defaults to Ollama on localhost. To use another trusted LAN Ollama host, set `OLLAMA_HOST=http://<cyberdeck-lan-ip>:11434`. Do not expose port 11434 to the public internet.
 
-## Notes / current scope
+## Current limitations
 
-This migration pack provides a working native UI and a local Ollama adapter scaffold around the
-existing tool registry. It does not yet port OpenAI Realtime's full-duplex streaming audio/VAD.
-Voice input is push-to-talk (six-second capture), and speech output is local TTS. The existing
-Streamlit app and OpenAI-specific `s2s.py` are left intact for rollback.
+- General reasoning and coding depend on the capability of the local model you select.
+- Coding tools operate only inside the configured workspace and do not autonomously run arbitrary commands.
+- Telegram is text-based remote access; it is not a native phone app or a full remote desktop.
+- Voice is push-to-talk, not continuous conversation.
+- Offline mode cannot perform live internet research unless a separately configured local/network tool is added.
+- Test on the Surface before merging this branch into `main`.
