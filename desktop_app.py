@@ -1,6 +1,8 @@
 """Native Jarvis desktop UI. Run from the repository root: python desktop_app.py"""
 from __future__ import annotations
 import os, sys, json, threading
+from dotenv import load_dotenv
+load_dotenv()
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, Signal
