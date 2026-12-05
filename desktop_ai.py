@@ -3,6 +3,11 @@ from __future__ import annotations
 import json, os, urllib.request, urllib.error
 from typing import Any
 
+try:
+    from assistant_tools import TOOL_SPECS as WORKSPACE_TOOL_SPECS, dispatch_workspace
+except ImportError:
+    WORKSPACE_TOOL_SPECS, dispatch_workspace = [], None
+
 # Safer desktop default: do not expose arbitrary shell execution to the model.
 os.environ.setdefault("ENABLE_OS_TOOLS", "False")
 os.environ.setdefault("ENABLE_PRINTING_TOOLS", "True")
@@ -31,16 +36,17 @@ class OllamaJarvis:
         self.history = [{"role":"system","content":SYSTEM_PROMPT}]
 
     def _ollama_tools(self):
-        if not get_tool_specs:
-            return []
         result = []
-        for spec in get_tool_specs(os.getenv("DEVICE", "windows")):
-            if spec.get("type") != "function": continue
-            result.append({"type":"function","function":{
-                "name":spec["name"],
-                "description":spec.get("description",""),
-                "parameters":spec.get("parameters",{"type":"object","properties":{}})
-            }})
+        for spec in WORKSPACE_TOOL_SPECS:
+            result.append(spec)
+        if get_tool_specs:
+            for spec in get_tool_specs(os.getenv("DEVICE", "windows")):
+                if spec.get("type") != "function": continue
+                result.append({"type":"function","function":{
+                    "name":spec["name"],
+                    "description":spec.get("description",""),
+                    "parameters":spec.get("parameters",{"type":"object","properties":{}})
+                }})
         return result
 
     def _post(self, payload):
@@ -74,13 +80,15 @@ class OllamaJarvis:
                     if isinstance(args, str):
                         try: args = json.loads(args)
                         except json.JSONDecodeError: args = {}
-                    if not dispatch:
-                        output = {"error":"Jarvis tool registry is unavailable."}
-                    else:
-                        try:
+                    try:
+                        if name and name.startswith("workspace_") and dispatch_workspace:
+                            output = dispatch_workspace(name, args)
+                        elif dispatch:
                             output = json.loads(dispatch(name, args, {"pc_username":os.getenv("PC_USERNAME","")}))
-                        except Exception as exc:
-                            output = {"error":str(exc)}
+                        else:
+                            output = {"error":"Requested tool is unavailable."}
+                    except Exception as exc:
+                        output = {"error":str(exc)}
                     self.history.append({"role":"tool","name":name or "unknown",
                                          "content":json.dumps(output, default=str)})
                 continue
