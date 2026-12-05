@@ -1,17 +1,15 @@
-# Secrets — actual values never committed, use .env.example as template
-.agents/.env
+# Secrets
 .env
-# Allow .env.example
-!*.env.example
+!.env.example
 
-# Python cache
-*.pyc
+# Python
 __pycache__/
+*.pyc
+venv/
+.venv/
 
-# OS files
+# OS / temp
 .DS_Store
 Thumbs.db
-
-# Temp files
 *.tmp
 *.bak

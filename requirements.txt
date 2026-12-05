@@ -1,0 +1,15 @@
+# --- JarvisV3 app shell (Streamlit + OpenAI realtime voice) ---
+streamlit>=1.15.0
+python-dotenv>=1.0.0
+websocket-client>=1.5.1
+PyAudio>=0.2.11        # needs PortAudio: `brew install portaudio` / `sudo apt install portaudio19-dev`
+Pillow>=9.0.0
+
+# --- Bambu Studio click-automation (print_stl) ---
+pyautogui>=0.9.53
+opencv-python>=4.5     # required by pyautogui.locateOnScreen(confidence=...)
+
+# --- Ported 3D-printing skills (printing/) ---
+# moonraker_api, gcode_analyze, klipper_troubleshoot, elegoo_slicer_guide and
+# telegram_commands use only the Python standard library (urllib, json, re, ...).
+# No extra packages are needed for them.
