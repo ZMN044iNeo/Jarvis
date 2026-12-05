@@ -49,8 +49,9 @@ class JarvisWindow(QMainWindow):
         self.client = OllamaJarvis()
         self.worker = None
         self.voice_worker = None
+        self.telegram = None
         self._build_ui()
-        self._append("SYSTEM", "JARVIS desktop initialized. Select a local Ollama model in Settings if needed.")
+        self._append("SYSTEM", "JARVIS local assistant initialized. General chat and coding workspace tools are available. Configure Telegram in .env to enable phone access.")
 
     def _build_ui(self):
         self.setStyleSheet("""
@@ -120,6 +121,20 @@ class JarvisWindow(QMainWindow):
         self.moonraker.setPlaceholderText("http://192.168.1.50:7125")
         printer_form.addRow("Moonraker URL", self.moonraker)
         settings_layout.addWidget(printer_group)
+        workspace_group = QGroupBox("CODING WORKSPACE")
+        workspace_form = QFormLayout(workspace_group)
+        self.workspace_path = QLineEdit(os.getenv("JARVIS_WORKSPACE", str(Path.home() / "JarvisWorkspace")))
+        workspace_form.addRow("Workspace folder", self.workspace_path)
+        settings_layout.addWidget(workspace_group)
+        telegram_group = QGroupBox("TELEGRAM — PHONE CONNECTIVITY")
+        telegram_layout = QVBoxLayout(telegram_group)
+        telegram_layout.addWidget(QLabel("Create a bot with @BotFather, then set TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_USER_IDS in your local .env file. Only your numeric Telegram user ID is authorized."))
+        self.telegram_status = QLabel("Telegram: not started")
+        telegram_layout.addWidget(self.telegram_status)
+        telegram_start = QPushButton("START TELEGRAM BRIDGE")
+        telegram_start.clicked.connect(self.start_telegram)
+        telegram_layout.addWidget(telegram_start)
+        settings_layout.addWidget(telegram_group)
         settings_layout.addStretch()
         self.tabs.addTab(settings_tab, "SETTINGS")
         root.addWidget(self.tabs)
@@ -177,10 +192,23 @@ class JarvisWindow(QMainWindow):
         else:
             self._append("SYSTEM", "No speech detected. Try again.")
 
+    def start_telegram(self):
+        try:
+            from telegram_bridge import TelegramBridge
+            if self.telegram is None:
+                self.telegram = TelegramBridge(self.client)
+            self.telegram.start()
+            self.telegram_status.setText("Telegram: starting — check bot chat")
+            self._append("SYSTEM", "Telegram bridge started. Only IDs in TELEGRAM_ALLOWED_USER_IDS can use it.")
+        except Exception as exc:
+            self.telegram_status.setText("Telegram: not connected")
+            QMessageBox.warning(self, "Telegram setup", str(exc))
+
     def save_settings(self):
         self.client.host = self.host.text().strip() or "http://127.0.0.1:11434"
         self.client.model = self.model.text().strip() or "llama3.2"
         os.environ["MOONRAKER_URL"] = self.moonraker.text().strip()
+        os.environ["JARVIS_WORKSPACE"] = self.workspace_path.text().strip()
         self.client.clear_history()
         QMessageBox.information(self, "Jarvis", "Settings saved for this session.")
 
