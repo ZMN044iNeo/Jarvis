@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 load_dotenv()
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt, QThread, Signal, QTimer
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
@@ -53,7 +53,11 @@ class JarvisWindow(QMainWindow):
         self.worker = None
         self.voice_worker = None
         self.telegram = None
+        self.telegram_last_error = None
         self._build_ui()
+        self.telegram_timer = QTimer(self)
+        self.telegram_timer.timeout.connect(self.refresh_telegram_status)
+        self.telegram_timer.start(1000)
         self._append("SYSTEM", "JARVIS local assistant initialized. General chat and coding workspace tools are available. Configure Telegram in .env to enable phone access.")
 
     def _build_ui(self):
@@ -228,6 +232,22 @@ class JarvisWindow(QMainWindow):
             QMessageBox.information(self, "Telegram setup", "Credentials saved to the local .env file. The token is not sent to GitHub.")
         return True
 
+    def refresh_telegram_status(self):
+        if self.telegram is None:
+            return
+        state = self.telegram.status()
+        if state.get("error"):
+            error = state["error"]
+            self.telegram_status.setText("Telegram: error — " + error[:140])
+            if error != self.telegram_last_error:
+                self.telegram_last_error = error
+                self._append("TELEGRAM ERROR", error)
+        elif state.get("running"):
+            self.telegram_status.setText("Telegram: connected / polling")
+            self.telegram_last_error = None
+        elif self.telegram_status.text().startswith("Telegram: starting"):
+            self.telegram_status.setText("Telegram: stopped — check the error above")
+
     def start_telegram(self):
         if not self.save_telegram_credentials(show_message=False):
             return
@@ -235,8 +255,9 @@ class JarvisWindow(QMainWindow):
             from telegram_bridge import TelegramBridge
             if self.telegram is None:
                 self.telegram = TelegramBridge(self.client)
+            self.telegram_last_error = None
             self.telegram.start()
-            self.telegram_status.setText("Telegram: starting — open your bot and send /start")
+            self.telegram_status.setText("Telegram: starting — checking bot connection…")
             self._append("SYSTEM", "Telegram bridge starting. Access is restricted to your configured numeric user IDs.")
         except Exception as exc:
             self.telegram_status.setText("Telegram: not connected")
