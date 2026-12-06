@@ -266,10 +266,19 @@ class JarvisWindow(QMainWindow):
     def save_settings(self):
         self.client.host = self.host.text().strip() or "http://127.0.0.1:11434"
         self.client.model = self.model.text().strip() or "llama3.2"
+        os.environ["OLLAMA_HOST"] = self.client.host
+        os.environ["OLLAMA_MODEL"] = self.client.model
         os.environ["MOONRAKER_URL"] = self.moonraker.text().strip()
         os.environ["JARVIS_WORKSPACE"] = self.workspace_path.text().strip()
+        env_path = ROOT / ".env"
+        env_path.touch(exist_ok=True)
+        set_key(str(env_path), "OLLAMA_HOST", self.client.host)
+        set_key(str(env_path), "OLLAMA_MODEL", self.client.model)
+        set_key(str(env_path), "MOONRAKER_URL", self.moonraker.text().strip())
+        set_key(str(env_path), "JARVIS_WORKSPACE", self.workspace_path.text().strip())
+        Path(self.workspace_path.text().strip()).expanduser().mkdir(parents=True, exist_ok=True)
         self.client.clear_history()
-        QMessageBox.information(self, "Jarvis", "Settings saved for this session.")
+        QMessageBox.information(self, "Jarvis", "Settings saved to your local .env file. Workspace folder is ready.")
 
 def main():
     app = QApplication(sys.argv)
