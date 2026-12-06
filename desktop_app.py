@@ -1,6 +1,7 @@
 """Native Jarvis desktop UI. Run from the repository root: python desktop_app.py"""
 from __future__ import annotations
 import os, sys, json, threading
+from dotenv import load_dotenv, set_key
 from dotenv import load_dotenv
 load_dotenv()
 from pathlib import Path
@@ -131,11 +132,24 @@ class JarvisWindow(QMainWindow):
         telegram_group = QGroupBox("TELEGRAM — PHONE CONNECTIVITY")
         telegram_layout = QVBoxLayout(telegram_group)
         telegram_layout.addWidget(QLabel("Create a bot with @BotFather, then set TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_USER_IDS in your local .env file. Only your numeric Telegram user ID is authorized."))
-        self.telegram_status = QLabel("Telegram: not started")
+        self.telegram_token = QLineEdit(os.getenv("TELEGRAM_BOT_TOKEN", ""))
+        self.telegram_token.setEchoMode(QLineEdit.Password)
+        self.telegram_token.setPlaceholderText("Paste bot token from @BotFather (stored only in local .env)")
+        self.telegram_user_ids = QLineEdit(os.getenv("TELEGRAM_ALLOWED_USER_IDS", ""))
+        self.telegram_user_ids.setPlaceholderText("Your numeric Telegram user ID (comma-separated for multiple)")
+        telegram_layout.addWidget(QLabel("Bot token (hidden)"))
+        telegram_layout.addWidget(self.telegram_token)
+        telegram_layout.addWidget(QLabel("Allowed Telegram user IDs"))
+        telegram_layout.addWidget(self.telegram_user_ids)
+        self.telegram_status = QLabel("Telegram: not connected")
         telegram_layout.addWidget(self.telegram_status)
-        telegram_start = QPushButton("START TELEGRAM BRIDGE")
+        telegram_buttons = QHBoxLayout()
+        telegram_save = QPushButton("SAVE TELEGRAM CREDENTIALS")
+        telegram_save.clicked.connect(self.save_telegram_credentials)
+        telegram_start = QPushButton("SAVE & START TELEGRAM")
         telegram_start.clicked.connect(self.start_telegram)
-        telegram_layout.addWidget(telegram_start)
+        telegram_buttons.addWidget(telegram_save); telegram_buttons.addWidget(telegram_start)
+        telegram_layout.addLayout(telegram_buttons)
         settings_layout.addWidget(telegram_group)
         settings_layout.addStretch()
         self.tabs.addTab(settings_tab, "SETTINGS")
@@ -194,14 +208,36 @@ class JarvisWindow(QMainWindow):
         else:
             self._append("SYSTEM", "No speech detected. Try again.")
 
+    def save_telegram_credentials(self, show_message=True):
+        token = self.telegram_token.text().strip()
+        user_ids = self.telegram_user_ids.text().strip()
+        if not token:
+            QMessageBox.warning(self, "Telegram setup", "Paste the bot token from @BotFather first.")
+            return False
+        ids = [item.strip() for item in user_ids.split(",") if item.strip()]
+        if not ids or any(not item.isdigit() for item in ids):
+            QMessageBox.warning(self, "Telegram setup", "Enter your numeric Telegram user ID. Multiple IDs may be comma-separated.")
+            return False
+        env_path = ROOT / ".env"
+        env_path.touch(exist_ok=True)
+        set_key(str(env_path), "TELEGRAM_BOT_TOKEN", token)
+        set_key(str(env_path), "TELEGRAM_ALLOWED_USER_IDS", ",".join(ids))
+        os.environ["TELEGRAM_BOT_TOKEN"] = token
+        os.environ["TELEGRAM_ALLOWED_USER_IDS"] = ",".join(ids)
+        if show_message:
+            QMessageBox.information(self, "Telegram setup", "Credentials saved to the local .env file. The token is not sent to GitHub.")
+        return True
+
     def start_telegram(self):
+        if not self.save_telegram_credentials(show_message=False):
+            return
         try:
             from telegram_bridge import TelegramBridge
             if self.telegram is None:
                 self.telegram = TelegramBridge(self.client)
             self.telegram.start()
-            self.telegram_status.setText("Telegram: starting — check bot chat")
-            self._append("SYSTEM", "Telegram bridge started. Only IDs in TELEGRAM_ALLOWED_USER_IDS can use it.")
+            self.telegram_status.setText("Telegram: starting — open your bot and send /start")
+            self._append("SYSTEM", "Telegram bridge starting. Access is restricted to your configured numeric user IDs.")
         except Exception as exc:
             self.telegram_status.setText("Telegram: not connected")
             QMessageBox.warning(self, "Telegram setup", str(exc))
