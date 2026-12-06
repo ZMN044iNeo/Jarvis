@@ -1,10 +1,13 @@
-"""Safe local workspace tools for Jarvis. All file access is confined to JARVIS_WORKSPACE."""
+"""Safe local workspace tools for Jarvis. File access is confined to JARVIS_WORKSPACE."""
 from __future__ import annotations
-import os, subprocess
+
+import os
+import subprocess
 from pathlib import Path
 
 def workspace_root() -> Path:
     return Path(os.getenv("JARVIS_WORKSPACE", str(Path.home() / "JarvisWorkspace"))).expanduser().resolve()
+
 IGNORE = {".git", ".venv", "venv", "__pycache__", "node_modules", ".idea"}
 
 def _safe_path(relative: str) -> Path:
@@ -20,7 +23,8 @@ def list_files(path: str = ".") -> dict:
         return {"error": "Directory does not exist."}
     entries = []
     for item in sorted(folder.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower())):
-        if item.name in IGNORE: continue
+        if item.name in IGNORE:
+            continue
         entries.append({"name": item.name, "type": "directory" if item.is_dir() else "file"})
     return {"workspace": str(workspace_root()), "path": path, "entries": entries[:250]}
 
@@ -47,32 +51,43 @@ def write_file(path: str, content: str) -> dict:
 
 def search_files(query: str, path: str = ".") -> dict:
     folder = _safe_path(path)
+    if not folder.exists() or not folder.is_dir():
+        return {"error": "Directory does not exist."}
     matches = []
     for file in folder.rglob("*"):
-        if not file.is_file() or any(part in IGNORE for part in file.parts): continue
+        if not file.is_file() or any(part in IGNORE for part in file.parts):
+            continue
         try:
-            if file.stat().st_size > 500_000: continue
+            if file.stat().st_size > 500_000:
+                continue
             lines = file.read_text(encoding="utf-8").splitlines()
             for number, line in enumerate(lines, 1):
                 if query.casefold() in line.casefold():
                     matches.append({"path": str(file.relative_to(workspace_root())), "line": number, "text": line[:300]})
-                    if len(matches) >= 100: return {"matches": matches, "truncated": True}
+                    if len(matches) >= 100:
+                        return {"matches": matches, "truncated": True}
         except (OSError, UnicodeDecodeError):
             continue
     return {"matches": matches, "truncated": False}
 
 def run_check(command: str) -> dict:
-    """Run a small allowlist of project checks without a shell."""
+    """Run a fixed allowlist of project checks in the configured workspace, without a shell."""
     allowed = {
         "python -m unittest discover": ["python", "-m", "unittest", "discover"],
         "python -m pytest": ["python", "-m", "pytest"],
+        "python -m compileall -q .": ["python", "-m", "compileall", "-q", "."],
         "git status": ["git", "status", "--short"],
         "git diff --stat": ["git", "diff", "--stat"],
     }
     if command not in allowed:
         return {"error": "Command not allowed. Supported: " + ", ".join(allowed)}
-    result = subprocess.run(allowed[command], cwd=str(WORKSPACE), capture_output=True,
-                            text=True, timeout=180, shell=False)
+    root = workspace_root()
+    root.mkdir(parents=True, exist_ok=True)
+    try:
+        result = subprocess.run(allowed[command], cwd=str(root), capture_output=True,
+                                text=True, timeout=180, shell=False)
+    except subprocess.TimeoutExpired:
+        return {"error": "Check timed out after 180 seconds."}
     return {"returncode": result.returncode, "stdout": result.stdout[-12000:], "stderr": result.stderr[-12000:]}
 
 TOOL_SPECS = [
@@ -80,7 +95,7 @@ TOOL_SPECS = [
  {"type":"function","function":{"name":"workspace_read","description":"Read a UTF-8 text file in the configured coding workspace.","parameters":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}}},
  {"type":"function","function":{"name":"workspace_search","description":"Search text inside workspace files.","parameters":{"type":"object","properties":{"query":{"type":"string"},"path":{"type":"string"}},"required":["query"]}}},
  {"type":"function","function":{"name":"workspace_write","description":"Create or replace a UTF-8 text file inside the workspace. Only do this when the user explicitly asks you to create, edit, or save a file; summarize the exact path after writing.","parameters":{"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"]}}},
- {"type":"function","function":{"name":"workspace_check","description":"Run an allowlisted project check: python -m unittest discover, python -m pytest, git status, or git diff --stat.","parameters":{"type":"object","properties":{"command":{"type":"string","enum":["python -m unittest discover","python -m pytest","git status","git diff --stat"]}},"required":["command"]}}}
+ {"type":"function","function":{"name":"workspace_check","description":"Run an allowlisted project check in the configured workspace: unittest, pytest, compileall, git status, or git diff --stat.","parameters":{"type":"object","properties":{"command":{"type":"string","enum":["python -m unittest discover","python -m pytest","python -m compileall -q .","git status","git diff --stat"]}},"required":["command"]}}}
 ]
 
 def dispatch_workspace(name: str, args: dict) -> dict:
