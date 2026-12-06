@@ -8,6 +8,7 @@ This native Windows desktop app uses Ollama on the Surface. It does not require 
 2. In PowerShell: `ollama pull llama3.2`
 3. In the repository root, copy `.env.example` to `.env` if you want to customize settings.
 4. Double-click `launch_jarvis.bat`.
+5. To create a desktop shortcut, right-click `install_desktop_shortcut.ps1`, choose **Run with PowerShell**, or run `powershell -ExecutionPolicy Bypass -File .\\install_desktop_shortcut.ps1` from the repository root. The shortcut points to this checkout and launches `launch_jarvis.bat`.
 
 The launcher creates a virtual environment, installs `requirements-desktop.txt`, and starts `desktop_app.py`. First use of local Whisper downloads its speech model.
 
@@ -25,7 +26,7 @@ The current UI provides push-to-talk capture (up to six seconds) using local fas
 
 1. In Telegram, message **@BotFather**, create a bot, and copy its token.
 2. Find your own numeric Telegram user ID using a trusted ID lookup bot.
-3. Put these values in your local `.env` file:
+3. In Jarvis **Settings**, paste the bot token into the hidden **Bot token** field and enter your numeric Telegram user ID in **Allowed Telegram user IDs**. Select **SAVE & START TELEGRAM**. Alternatively, put these values in your local `.env` file:
    ```dotenv
    TELEGRAM_BOT_TOKEN=your_bot_token
    TELEGRAM_ALLOWED_USER_IDS=123456789
