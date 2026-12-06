@@ -8,3 +8,4 @@ pyttsx3>=2.90
 python-telegram-bot>=21.0
 pyautogui>=0.9.54
 opencv-python>=4.8
+psutil>=5.9.8
