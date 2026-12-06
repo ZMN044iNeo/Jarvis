@@ -17,6 +17,7 @@ class TelegramBridge:
         if not token: raise RuntimeError("Set TELEGRAM_BOT_TOKEN in .env first.")
         allowed = {x.strip() for x in os.getenv("TELEGRAM_ALLOWED_USER_IDS", "").split(",") if x.strip()}
         if not allowed: raise RuntimeError("Set TELEGRAM_ALLOWED_USER_IDS to your numeric Telegram user ID. Empty allowlists are not permitted.")
+        if any(not item.isdigit() for item in allowed): raise RuntimeError("Telegram allowlist must contain numeric user IDs only.")
         self.thread = threading.Thread(target=self._run, args=(token, allowed), daemon=True)
         self.thread.start()
 
@@ -25,6 +26,7 @@ class TelegramBridge:
             from telegram import Update
             from telegram.ext import Application, CommandHandler, MessageHandler, ContextTypes, filters
             app = Application.builder().token(token).build()
+            log.info("Telegram polling bridge initialized for %d authorized user(s)", len(allowed))
             async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 uid = str(update.effective_user.id)
                 if uid not in allowed: return
