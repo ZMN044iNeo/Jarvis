@@ -6,7 +6,9 @@ import subprocess
 from pathlib import Path
 
 def workspace_root() -> Path:
-    return Path(os.getenv("JARVIS_WORKSPACE", str(Path.home() / "JarvisWorkspace"))).expanduser().resolve()
+    root = Path(os.getenv("JARVIS_WORKSPACE") or (Path.home() / "JarvisWorkspace")).expanduser().resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    return root
 
 IGNORE = {".git", ".venv", "venv", "__pycache__", "node_modules", ".idea"}
 
